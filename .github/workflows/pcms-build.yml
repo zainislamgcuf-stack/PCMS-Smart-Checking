@@ -54,4 +54,118 @@ jobs:
           function entry(t){let r=t.rows.find(r=>r.id===selectedStudent),codes=codesFor(t);return `<div class="card" id="entry"><h3>رول ${esc(r.roll)} · ${esc(r.name||'طالب علم')}</h3><label>نمبر / ${t.max}</label><input id="marks" type="number" min="0" max="${t.max}" step="any" inputmode="decimal" value="${r.marks??''}"><label>چیکنگ کا طریقہ</label><select id="source" onchange="mode=this.value">${[['teacher','استاد'],['assistant','معاون'],['ai','AI']].map(([v,l])=>`<option value="${v}" ${mode===v?'selected':''}>${l}</option>`).join('')}</select><label>اہم غلطیاں (اختیاری)</label><div class="chips">${Object.entries(codes).map(([c,n])=>`<button id="chip-${esc(c)}" class="chip ${chosen.includes(c)?'sel':''}" onclick="toggleCode('${esc(c)}')"><b>${esc(c)}</b><br><small style="color:inherit">${esc(urCodes[c]||n)}</small></button>`).join('')}</div><label>نوٹ / سوال نمبر (اختیاری)</label><input id="note" value="${esc(r.note||'')}"><p class="muted">عارضی نمبر رپورٹ میں حتمی شمار نہیں ہوں گے۔ R منتخب ہو تو پہلے مسئلہ حل کریں۔</p><div class="row"><button class="alt" onclick="record('draft')">عارضی محفوظ</button><button onclick="record('verified')">استاد تصدیق + اگلا</button><button class="alt" onclick="record('absent')">غیر حاضر</button></div></div>`}
           function toggleCode(c){chosen=chosen.includes(c)?chosen.filter(x=>x!==c):[...chosen,c];$('chip-'+c)?.classList.toggle('sel',chosen.includes(c))}
           function record(status){let t=test(activeTest),r=t.rows.find(r=>r.id===selectedStudent),raw=$('marks').value,m=Number(raw);if(status!=='absent'&&(raw.trim()===''||!Number.isFinite(m)||m<0||m>t.max))return alert('درست نمبر درج کریں۔');if(status==='verified'&&chosen.includes('R'))return alert('R کی جانچ مکمل کرکے R ہٹائیں۔');if(status==='verified'&&mode!=='teacher'&&!confirm('کیا آپ نے اصل پیپر اور نمبر کی حتمی تصدیق کر لی ہے؟'))return;r.status=status;r.marks=status==='absent'?null:m;r.errors=status==='absent'?[]:[...chosen];r.source=mode;r.note=$('note').value.trim();save();let next=t.rows.find(x=>x.status==='pending'&&x.id!==r.id)||t.rows.find(x=>x.status==='draft'&&x.id!==r.id);selectedStudent='';if(next)selectRow(next.id);else render();toast('ریکارڈ محفوظ')}
-          function groups(){let gs=data.groups.filter(g=>place==='All'||g.place===place);return `${placeBar()}<h2>کلاسز اور طلبہ</h2><div class="card"><small>ابتدائی 166 اندراجات فرضی رول نمبروں کے ساتھ؛ اصل نام اختیاری ہیں۔</small><details><summary>+ نئی کلاس</summary><label>جگہ</label><select id="gPlace"><option>Institution</option><option>Academy</option></select><label>نام</label><input id="gName"><button class="alt" onclick="addGroup()">شامل کریں</button></details></div>${gs.map(g=>`<details class="card"><summary>${esc(g.place)} — ${esc(g.name)} (${g.students.filter(s=>s.active).length})</summary><label>کلاس کا نام</label><input id="name-${g.id}" value="${esc(g.
+          function groups(){let gs=data.groups.filter(g=>place==='All'||g.place===place);return `${placeBar()}<h2>کلاسز اور طلبہ</h2><div class="card"><small>ابتدائی 166 اندراجات فرضی رول نمبروں کے ساتھ؛ اصل نام اختیاری ہیں۔</small><details><summary>+ نئی کلاس</summary><label>جگہ</label><select id="gPlace"><option>Institution</option><option>Academy</option></select><label>نام</label><input id="gName"><button class="alt" onclick="addGroup()">شامل کریں</button></details></div>${gs.map(g=>`<details class="card"><summary>${esc(g.place)} — ${esc(g.name)} (${g.students.filter(s=>s.active).length})</summary><label>کلاس کا نام</label><input id="name-${g.id}" value="${esc(g.name)}"><label>بنیادی مضمون</label><input id="subject-${g.id}" value="${esc(g.subject)}"><button class="alt" onclick="editGroup('${g.id}')">کلاس محفوظ</button><div class="row" style="margin-top:9px"><button onclick="addStudent('${g.id}')">+ طالب علم</button></div>${g.students.map(s=>`<div class="item row spread"><span>${esc(s.roll)} · ${esc(s.name||'نام درج نہیں')} ${s.active?'':'(غیر فعال)'}</span><button class="alt" onclick="editStudent('${g.id}','${s.id}')">ترمیم</button></div>`).join('')}</details>`).join('')}`}
+          function addGroup(){let name=$('gName').value.trim();if(!name)return;data.groups.push({id:uid(),place:$('gPlace').value,name,subject:'',day:0,students:[]});save();render()}
+          function editGroup(id){let g=group(id),n=$('name-'+id).value.trim();if(!n)return;g.name=n;g.subject=$('subject-'+id).value.trim();save();render()}
+          function addStudent(gid){let g=group(gid),roll=prompt('رول نمبر');if(!roll||!roll.trim())return;roll=roll.trim();if(g.students.some(s=>s.roll===roll))return alert('یہ رول پہلے موجود ہے۔');let name=prompt('نام (اختیاری)','');if(name===null)return;g.students.push({id:uid(),roll,name:name.trim(),active:true});save();render()}
+          function editStudent(gid,id){let g=group(gid),s=g.students.find(x=>x.id===id),roll=prompt('رول نمبر',s.roll);if(roll===null||!roll.trim())return;roll=roll.trim();if(g.students.some(x=>x.id!==id&&x.roll===roll))return alert('رول نمبر پہلے موجود ہے۔');let n=prompt('نام',s.name);if(n===null)return;s.roll=roll;s.name=n.trim();s.active=confirm('طالب علم فعال رکھیں؟ OK = فعال، Cancel = غیر فعال');save();render()}
+          function reports(){let gs=data.groups.filter(g=>place==='All'||g.place===place);if(!gs.some(g=>g.id===reportGroup))reportGroup=gs[0]?.id||'';let g=group(reportGroup),rows=data.tests.filter(t=>t.group===reportGroup).flatMap(t=>t.rows.filter(r=>r.status==='verified'&&(!reportStudent||r.id===reportStudent)).map(r=>({...r,t}))),freq={};rows.forEach(r=>[...new Set(r.errors.filter(c=>c!=='R'))].forEach(c=>freq[c]=(freq[c]||0)+1));return `${placeBar()}<h2>کمزوریوں کی رپورٹ</h2><div class="card"><label>کلاس</label><select onchange="reportGroup=this.value;reportStudent='';render()">${gs.map(g=>`<option value="${g.id}" ${g.id===reportGroup?'selected':''}>${esc(g.place)} — ${esc(g.name)}</option>`).join('')}</select><label>طالب علم</label><select onchange="reportStudent=this.value;render()"><option value="">پوری کلاس</option>${(g?.students||[]).map(s=>`<option value="${s.id}" ${s.id===reportStudent?'selected':''}>${esc(s.roll)} · ${esc(s.name)}</option>`).join('')}</select><p class="muted">صرف استاد سے تصدیق شدہ ${rows.length} پیپرز۔ ایک کوڈ فی پیپر ایک بار شمار ہوتا ہے۔</p>${Object.entries(freq).sort((a,b)=>b[1]-a[1]).map(([c,n])=>`<div class="item row spread"><b>${esc(c)} — ${esc(urCodes[c]||data.custom.find(x=>x.code===c)?.name||c)}</b><span>${n} پیپرز</span></div>`).join('')||'<p class="muted">ابھی کوئی تصدیق شدہ غلطی درج نہیں۔</p>'}</div>${reportStudent?`<div class="card"><h3>ٹیسٹ کی تاریخ</h3>${rows.map(r=>`<div class="item">${esc(r.t.date)} · ${esc(r.t.subject)} · ${r.marks}/${r.t.max}<br><small>${esc(r.errors.join(', '))}</small></div>`).join('')}</div>`:''}`}
+          function settings(){return `<h2>ترتیبات اور بیک اپ</h2><div class="card"><h3>چیکنگ گنجائش</h3><label>آج کے دستیاب منٹ (اختیاری)</label><input id="mins" type="number" min="0" max="600" value="${data.minutes}"><label>فی پیپر استاد کے تخمینی سیکنڈ</label><input id="secs" type="number" min="1" max="3600" value="${data.seconds}"><button class="full" style="margin-top:10px" onclick="saveSettings()">محفوظ</button></div><div class="card"><h3>اضافی غلطی کوڈ</h3><label>حروف (مثلاً HW)</label><input id="customCode" maxlength="4"><label>نام</label><input id="customName"><button class="alt" onclick="addCode()">شامل کریں</button>${data.custom.map(c=>`<div class="item">${esc(c.code)} — ${esc(c.name)}</div>`).join('')}</div><div class="card"><h3>بیک اپ</h3><p class="muted">ڈیٹا صرف اس ڈیوائس پر ہے۔ فون بدلنے یا ایپ حذف کرنے سے پہلے بیک اپ بنائیں۔ بیک اپ غیر انکرپٹڈ ہے؛ محفوظ جگہ رکھیں۔</p><div class="row"><button onclick="exportBackup()">JSON بیک اپ</button><button class="alt" onclick="restoreBackup()">بحال کریں</button></div></div><div class="card"><b>PCMS v0.1 — QA</b><p class="muted">کوئی سرور، اکاؤنٹ یا AI API نہیں۔ AI سے صرف گمنام CSV نتیجہ باہر سے لائیں؛ استاد کی تصدیق ضروری ہے۔</p></div>`}
+          function saveSettings(){let m=Number($('mins').value),s=Number($('secs').value);if(!Number.isFinite(m)||m<0||m>600||!Number.isFinite(s)||s<1||s>3600)return alert('درست مقدار درج کریں۔');data.minutes=m;data.seconds=s;save();toast('محفوظ')}
+          function addCode(){let c=$('customCode').value.trim().toUpperCase(),n=$('customName').value.trim();if(!/^[A-Z]{1,4}$/.test(c)||!n||Object.values(codeSets).some(x=>c in x)||data.custom.some(x=>x.code===c))return alert('نیا منفرد حرفی کوڈ اور نام درج کریں۔');data.custom.push({code:c,name:n});save();render()}
+          function download(name,content,mime){if(window.PCMSNative){PCMSNative.saveFile(name,content,mime);return}let a=document.createElement('a'),url=URL.createObjectURL(new Blob([content],{type:mime}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)}
+          function pick(accept,fn){fileHandler=fn;$('file').accept=accept;$('file').value='';$('file').click()}
+          $('file').addEventListener('change',async e=>{let f=e.target.files[0];if(!f||!fileHandler)return;if(f.size>10*1024*1024)return alert('فائل 10MB سے بڑی ہے۔');try{fileHandler(await f.text())}catch(err){alert('فائل نہیں پڑھی جا سکی: '+err.message)}});
+          function exportBackup(){download('PCMS-backup-'+today()+'.json',JSON.stringify(data,null,2),'application/json')}
+          function restoreBackup(){pick('.json,application/json',text=>{let d=JSON.parse(text);if(!valid(d))throw Error('غلط بیک اپ فارمیٹ');if(confirm('موجودہ ریکارڈ کو بیک اپ سے بدل دیں؟ پہلے موجودہ بیک اپ محفوظ کر لیں۔')){data=d;save();nav('home')}})}
+          const csvCell=v=>'"'+String(v??'').replace(/"/g,'""')+'"',csv=rows=>rows.map(r=>r.map(csvCell).join(',')).join('\r\n');
+          function parseCsv(text){let rows=[],row=[],field='',q=false;let s=text.replace(/^\uFEFF/,'');for(let i=0;i<s.length;i++){let c=s[i];if(q){if(c==='"'&&s[i+1]==='"'){field+='"';i++}else if(c==='"')q=false;else field+=c}else if(c==='"'&&field==='')q=true;else if(c===','){row.push(field);field=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&s[i+1]==='\n')i++;row.push(field);if(row.some(x=>x!==''))rows.push(row);row=[];field=''}else field+=c}if(q)throw Error('نامکمل quoted CSV');row.push(field);if(row.some(x=>x!==''))rows.push(row);return rows}
+          function downloadTemplate(){let t=test(activeTest);download('AI-template-'+t.id+'.csv',csv([['test_id','paper_id','marks','errors','review'],...t.rows.filter(r=>r.status==='pending').map(r=>[t.id,r.id,'','',''])]),'text/csv')}
+          function exportResults(){let t=test(activeTest);download('PCMS-results-'+t.id+'.csv',csv([['test_id','paper_id','roll','marks','max','errors','status','source'],...t.rows.map(r=>[t.id,r.id,r.roll,r.marks,t.max,r.errors.join('|'),r.status,r.source])]),'text/csv')}
+          function pickImport(){pick('.csv,text/csv,text/plain',text=>{let t=test(activeTest),all=parseCsv(text),h=all.shift()?.map(x=>x.trim().toLowerCase())||[],required=['test_id','paper_id','marks','errors','review'];if(!required.every(x=>h.includes(x)))throw Error('AI ٹیمپلیٹ کے کالم ضروری ہیں');let accepted=[],issues=[],seen=new Set(),codes=codesFor(t);for(let [i,row] of all.entries()){let get=k=>(row[h.indexOf(k)]||'').trim(),id=get('paper_id'),r=t.rows.find(x=>x.id===id),raw=get('marks'),m=Number(raw),err=get('errors').toUpperCase().split(/[|,;\s]+/).filter(Boolean),review=get('review').toLowerCase();if(get('test_id')!==t.id||!r||seen.has(id)||r.status==='verified'||r.status==='absent'||r.status==='draft'||(raw!==''&&(!Number.isFinite(m)||m<0||m>t.max))||err.some(c=>!Object.prototype.hasOwnProperty.call(codes,c))||!['','yes','no','true','false','1','0','r'].includes(review)){issues.push('Row '+(i+2)+': invalid, duplicate or existing record');continue}seen.add(id);if(raw===''||['yes','true','1','r'].includes(review))err.push('R');accepted.push({id,marks:raw===''?null:m,errors:[...new Set(err)]})}pendingImport={accepted,issues};selectedStudent='';render()})}
+          function importPreview(){return `<div class="card"><h3>AI امپورٹ — پیش منظر</h3><p>${pendingImport.accepted.length} درست فارمیٹ · ${pendingImport.issues.length} رد</p><small>تمام ریکارڈ عارضی ہوں گے؛ پہلے سے درج ریکارڈ تبدیل نہیں ہوں گے۔</small>${pendingImport.issues.slice(0,10).map(x=>`<p class="warn">${esc(x)}</p>`).join('')}<div class="row"><button ${pendingImport.accepted.length?'':'disabled'} onclick="applyImport()">عارضی محفوظ</button><button class="alt" onclick="pendingImport=null;render()">منسوخ</button></div></div>`}
+          function applyImport(){let t=test(activeTest);for(let x of pendingImport.accepted){let r=t.rows.find(r=>r.id===x.id);if(r.status!=='pending')continue;Object.assign(r,x,{status:'draft',source:'ai',note:''})}pendingImport=null;save();render();toast('AI نتائج عارضی محفوظ')}
+          render();
+          </script></body></html>
+          PCMS_HTML_EOF
+          cat > src/MainActivity.java <<'PCMS_JAVA_EOF'
+          package pk.pcms.smartchecking;
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.webkit.*;
+          import android.widget.Toast;
+          import java.io.OutputStream;
+          import java.nio.charset.StandardCharsets;
+
+          public final class MainActivity extends Activity {
+            private WebView web;
+            private ValueCallback<Uri[]> chooser;
+            private String exportContent;
+            private static final int OPEN=701,SAVE=702;
+            @Override public void onCreate(Bundle state){
+              super.onCreate(state);
+              web=new WebView(this);setContentView(web);
+              WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
+              s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setBlockNetworkLoads(true);
+              s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);
+              web.setWebViewClient(new WebViewClient(){
+                @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return true;}
+                @Override public boolean shouldOverrideUrlLoading(WebView v,String u){return true;}
+              });
+              web.setWebChromeClient(new WebChromeClient(){
+                @Override public boolean onShowFileChooser(WebView w,ValueCallback<Uri[]> cb,FileChooserParams p){
+                  if(chooser!=null)chooser.onReceiveValue(null);chooser=cb;
+                  try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,OPEN);}catch(Exception e){chooser.onReceiveValue(null);chooser=null;}return true;
+                }
+              });
+              web.addJavascriptInterface(new Bridge(),"PCMSNative");
+              web.loadUrl("file:///android_asset/index.html");
+            }
+            private final class Bridge {
+              @JavascriptInterface public void saveFile(String name,String content,String mime){
+                runOnUiThread(()->{
+                  if(exportContent!=null){Toast.makeText(MainActivity.this,"Finish the current save first",Toast.LENGTH_SHORT).show();return;}
+                  if(content==null||content.length()>15000000)return;
+                  exportContent=content;
+                  try{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("application/json".equals(mime)?mime:"text/csv");i.putExtra(Intent.EXTRA_TITLE,name);startActivityForResult(i,SAVE);}catch(Exception e){exportContent=null;Toast.makeText(MainActivity.this,"Cannot open save dialog",Toast.LENGTH_LONG).show();}
+                });
+              }
+            }
+            @Override protected void onActivityResult(int request,int result,Intent intent){
+              super.onActivityResult(request,result,intent);
+              if(request==OPEN&&chooser!=null){Uri[] values=result==RESULT_OK&&intent!=null&&intent.getData()!=null?new Uri[]{intent.getData()}:null;chooser.onReceiveValue(values);chooser=null;}
+              if(request==SAVE){String content=exportContent;exportContent=null;if(result==RESULT_OK&&intent!=null&&intent.getData()!=null&&content!=null){try(OutputStream out=getContentResolver().openOutputStream(intent.getData(),"w")){if(out==null)throw new Exception("null stream");out.write(content.getBytes(StandardCharsets.UTF_8));Toast.makeText(this,"File saved",Toast.LENGTH_SHORT).show();}catch(Exception e){Toast.makeText(this,"Save failed",Toast.LENGTH_LONG).show();}}}
+            }
+            @Override public void onBackPressed(){web.evaluateJavascript("nav('home')",null);}
+            @Override protected void onDestroy(){if(chooser!=null)chooser.onReceiveValue(null);if(web!=null){web.removeJavascriptInterface("PCMSNative");web.destroy();}super.onDestroy();}
+          }
+          PCMS_JAVA_EOF
+          cat > AndroidManifest.xml <<'PCMS_MANIFEST_EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="pk.pcms.smartchecking" android:versionCode="1" android:versionName="0.1-qa">
+           <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="32"/>
+           <application android:label="PCMS Smart Checking" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:supportsRtl="true">
+            <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden" >
+             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+            </activity>
+           </application>
+          </manifest>
+          PCMS_MANIFEST_EOF
+          node -e 'const s=require("fs").readFileSync("assets/index.html","utf8");new Function(s.split("<script>")[1].split("</script>")[0]);console.log("JavaScript syntax PASS")'
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          BT="$SDK/build-tools/35.0.0"
+          JAR="$SDK/platforms/android-35/android.jar"
+          if [[ ! -f "$JAR" || ! -x "$BT/aapt2" ]]; then
+            echo "Required Android SDK 35 tools missing on runner; no paid service used."; exit 1
+          fi
+          "$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml -A assets -o unsigned.apk
+          javac --release 8 -classpath "$JAR" -d classes src/MainActivity.java
+          jar cf compiled.jar -C classes .
+          "$BT/d8" --min-api 23 --lib "$JAR" --output dex compiled.jar
+          zip -j unsigned.apk dex/classes.dex
+          "$BT/zipalign" -f 4 unsigned.apk aligned.apk
+          keytool -genkeypair -keystore qa.jks -storepass android -keypass android -alias pcmsqa -keyalg RSA -keysize 2048 -validity 365 -dname 'CN=PCMS QA' -storetype JKS -noprompt
+          "$BT/apksigner" sign --ks qa.jks --ks-pass pass:android --key-pass pass:android --out out/PCMS-QA-v0.1.apk aligned.apk
+          "$BT/apksigner" verify --verbose out/PCMS-QA-v0.1.apk
+          "$BT/aapt" dump badging out/PCMS-QA-v0.1.apk | head -8 || true
+          unzip -t out/PCMS-QA-v0.1.apk
+          cp assets/index.html out/PCMS-offline-preview.html
+          (cd out && sha256sum PCMS-QA-v0.1.apk > SHA256.txt)
+      - name: Downloadable APK and preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: PCMS-QA-v0.1
+          path: out/
+          retention-days: 3
+          if-no-files-found: error
